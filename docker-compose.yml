@@ -1,0 +1,141 @@
+services:
+  # PostgreSQL with TimescaleDB for structured & time-series data
+  postgres:
+    image: timescale/timescaledb:latest-pg15
+    container_name: twin_postgres
+    environment:
+      POSTGRES_USER: twin_admin
+      POSTGRES_PASSWORD: twin_secure_pwd_2024
+      POSTGRES_DB: human_twin_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts/postgres:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U twin_admin -d human_twin_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MongoDB for unstructured health data
+  mongodb:
+    image: mongo:7.0
+    container_name: twin_mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: twin_admin
+      MONGO_INITDB_ROOT_PASSWORD: twin_secure_pwd_2024
+      MONGO_INITDB_DATABASE: health_documents
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for caching & session management
+  redis:
+    image: redis:7-alpine
+    container_name: twin_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Apache Kafka for real-time streaming
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.3
+    container_name: twin_zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: twin_kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    healthcheck:
+      test: kafka-topics --bootstrap-server localhost:9092 --list
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # HAPI-FHIR Server for healthcare data standards
+  fhir:
+    image: hapiproject/hapi:v6.10.1
+    container_name: twin_fhir
+    ports:
+      - "8080:8080"
+    environment:
+      HAPI_FHIR_DEFAULT_ENCODING: json
+      HAPI_FHIR_ENABLE_INDEX_MISSING_FIELDS: true
+    volumes:
+      - fhir_data:/data/hapi
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/fhir/metadata"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Keycloak for authentication & authorization
+  keycloak:
+    image: quay.io/keycloak/keycloak:23.0
+    container_name: twin_keycloak
+    command: start-dev
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin_secure_2024
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/human_twin_db
+      KC_DB_USERNAME: twin_admin
+      KC_DB_PASSWORD: twin_secure_pwd_2024
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Orthanc DICOM Server for medical imaging
+  orthanc:
+    image: orthancteam/orthanc:24.1.2
+    container_name: twin_orthanc
+    ports:
+      - "8042:8042"
+      - "4242:4242"
+    volumes:
+      - orthanc_data:/var/lib/orthanc/db
+    environment:
+      ORTHANC__REGISTERED_USERS: |
+        {"twin_admin": "twin_secure_pwd_2024"}
+
+volumes:
+  postgres_data:
+  mongodb_data:
+  redis_data:
+  fhir_data:
+  orthanc_data:
+
+networks:
+  default:
+    name: twin_network

@@ -1,0 +1,134 @@
+{
+  "trained_at": "2026-02-05T21:03:54.430031",
+  "models": {
+    "diabetes": {
+      "model_name": "diabetes_risk",
+      "best_model_type": "gradient_boosting",
+      "metrics": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auc": 1.0,
+        "cv_auc_mean": 1.0,
+        "cv_auc_std": 0.0
+      },
+      "all_results": {
+        "gradient_boosting": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auc": 1.0,
+          "cv_auc_mean": 1.0,
+          "cv_auc_std": 0.0
+        },
+        "random_forest": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auc": 1.0,
+          "cv_auc_mean": 1.0,
+          "cv_auc_std": 0.0
+        },
+        "logistic_regression": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auc": 1.0,
+          "cv_auc_mean": 1.0,
+          "cv_auc_std": 0.0
+        }
+      },
+      "model_path": "E:\\AI TWIN\\human_digital_twin\\risk_prediction\\trained_models\\diabetes_risk_model.pkl"
+    },
+    "cardiovascular": {
+      "model_name": "cardiovascular_risk",
+      "best_model_type": "gradient_boosting",
+      "metrics": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auc": 1.0,
+        "cv_auc_mean": 1.0,
+        "cv_auc_std": 0.0
+      },
+      "all_results": {
+        "gradient_boosting": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auc": 1.0,
+          "cv_auc_mean": 1.0,
+          "cv_auc_std": 0.0
+        },
+        "random_forest": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auc": 1.0,
+          "cv_auc_mean": 1.0,
+          "cv_auc_std": 0.0
+        },
+        "logistic_regression": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auc": 1.0,
+          "cv_auc_mean": 1.0,
+          "cv_auc_std": 0.0
+        }
+      },
+      "model_path": "E:\\AI TWIN\\human_digital_twin\\risk_prediction\\trained_models\\cardiovascular_risk_model.pkl"
+    },
+    "vitamin_d_deficiency": {
+      "model_name": "vitamin_d_deficiency",
+      "best_model_type": "gradient_boosting",
+      "metrics": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auc": 1.0,
+        "cv_auc_mean": 1.0,
+        "cv_auc_std": 0.0
+      },
+      "all_results": {
+        "gradient_boosting": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auc": 1.0,
+          "cv_auc_mean": 1.0,
+          "cv_auc_std": 0.0
+        },
+        "random_forest": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auc": 1.0,
+          "cv_auc_mean": 1.0,
+          "cv_auc_std": 0.0
+        },
+        "logistic_regression": {
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auc": 1.0,
+          "cv_auc_mean": 1.0,
+          "cv_auc_std": 0.0
+        }
+      },
+      "model_path": "E:\\AI TWIN\\human_digital_twin\\risk_prediction\\trained_models\\vitamin_d_deficiency_model.pkl"
+    }
+  }
+}
