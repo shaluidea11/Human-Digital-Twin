@@ -18,6 +18,10 @@ from .routers import ehr
 
 from human_digital_twin.wearable.router import router as wearable_fit_router, oauth_router as wearable_oauth_router
 from human_digital_twin.wearable.poller import poll_wearables
+from human_digital_twin.simulation_orchestrator.router import router as simulation_router
+from human_digital_twin.iril.router import router as iril_router
+from human_digital_twin.unified_interaction_engine.router import router as uie_router
+from human_digital_twin.simulation_mode.router import router as simulation_mode_router
 import asyncio
 
 @asynccontextmanager
@@ -64,6 +68,10 @@ app.include_router(wearables.router, prefix="/api/v1/wearables", tags=["Wearable
 app.include_router(wearable_fit_router, prefix="/api/v1/wearable-fit", tags=["Wearables (Google Fit)"])
 app.include_router(wearable_oauth_router, prefix="/oauth", tags=["Wearables Auth"])
 app.include_router(ehr.router, prefix="/api/v1/ehr", tags=["EHR"])
+app.include_router(simulation_router, prefix="/api/v1/simulation", tags=["Simulation Orchestrator"])
+app.include_router(iril_router, prefix="/api/v1/iril", tags=["IRIL - Intelligence Layer"])
+app.include_router(uie_router, tags=["Unified Interaction Engine"])
+app.include_router(simulation_mode_router, tags=["Simulation Mode"])
 
 
 @app.get("/", tags=["Health"])
@@ -90,6 +98,10 @@ async def health_check():
             "nutrition_planning",
             "supplement_tracking",
             "interaction_detection",
-            "report_generation"
+            "report_generation",
+            "simulation_orchestrator",
+            "iril_intelligence_layer",
+            "unified_interaction_engine",
+            "simulation_mode"
         ]
     }
