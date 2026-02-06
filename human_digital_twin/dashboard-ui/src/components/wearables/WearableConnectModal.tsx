@@ -27,14 +27,14 @@ export default function WearableConnectModal({ isOpen, onClose }: WearableConnec
         try {
             // Call Backend to get OAuth URL
             // In a real app the base URL should be in env vars
-            const BASE_URL = 'http://localhost:8000';
+            const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
             const DUMMY_PATIENT_ID = '00000000-0000-0000-0000-000000000000';
 
-            let endpoint = `${BASE_URL}/api/v1/wearables/auth/login/${providerId}?patient_id=${DUMMY_PATIENT_ID}`;
+            let endpoint = `${API_BASE}/api/v1/wearables/auth/login/${providerId}?patient_id=${DUMMY_PATIENT_ID}`;
 
             // Use new Google Fit specific router if google
             if (providerId === 'google') {
-                endpoint = `${BASE_URL}/api/v1/wearable-fit/auth/google`;
+                endpoint = `${API_BASE}/api/v1/wearable-fit/auth/google`;
             }
 
             const response = await fetch(endpoint);

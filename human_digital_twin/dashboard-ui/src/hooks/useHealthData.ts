@@ -188,7 +188,8 @@ export function useHealthData(): UseHealthDataReturn {
             if (isLiveMode) {
                 // Poll Live API from Backend Sync Engine
                 try {
-                    const res = await fetch('http://localhost:8000/api/v1/wearables/vitals/live');
+                    const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+                    const res = await fetch(`${API_BASE}/api/v1/wearables/vitals/live`);
                     if (res.ok) {
                         const data = await res.json();
                         setSimulatedVitals({
@@ -228,7 +229,9 @@ export function useHealthData(): UseHealthDataReturn {
             if (simulationInterval.current) clearInterval(simulationInterval.current);
 
             // Connect WS
-            const ws = new WebSocket('ws://localhost:8000/api/v1/wearable-fit/ws/live');
+            const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+            const WS_BASE = API_BASE.replace(/^http/, 'ws');
+            const ws = new WebSocket(`${WS_BASE}/api/v1/wearable-fit/ws/live`);
             wsRef.current = ws;
 
             ws.onopen = () => console.log("Connected to Google Fit Live Stream");
@@ -290,8 +293,9 @@ export function useHealthData(): UseHealthDataReturn {
     // Check Backend Connection Status on Mount
     useEffect(() => {
         const checkConnection = async () => {
+            const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
             try {
-                const res = await fetch('http://localhost:8000/api/v1/wearables/status');
+                const res = await fetch(`${API_BASE}/api/v1/wearables/status`);
                 if (res.ok) {
                     const status = await res.json();
                     setDeviceStatus(status);
