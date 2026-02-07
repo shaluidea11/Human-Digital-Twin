@@ -16,6 +16,7 @@ from human_digital_twin.iril.schemas import (
     AlertSeverity,
     PrescriptionSource
 )
+from human_digital_twin.explanations.builder import ExplanationBuilder, DataPoint
 
 
 # High-risk drug categories requiring extra scrutiny for self-prescription
@@ -230,6 +231,19 @@ class SafetyValidator:
             len(interactions_found) == 0
         )
         
+        # Build causal explanation tree
+        explanation = self._build_explanation(
+            item=item,
+            item_type=item_type,
+            severity=severity,
+            reasons=reasons,
+            recommendations=recommendations,
+            interactions_found=interactions_found,
+            contraindications=contraindications,
+            high_risk_category=high_risk_category,
+            is_self_prescribed=True
+        )
+        
         return SafetyValidation(
             is_safe=is_safe,
             severity=severity,
@@ -238,7 +252,8 @@ class SafetyValidator:
             requires_doctor_approval=requires_doctor,
             contraindications_found=contraindications,
             interactions_found=interactions_found,
-            lab_concerns=lab_concerns
+            lab_concerns=lab_concerns,
+            explanation=explanation.to_dict()
         )
     
     async def _validate_doctor_prescribed(
@@ -398,3 +413,157 @@ class SafetyValidator:
                     contraindications.append(f"{condition_keyword} condition")
         
         return contraindications
+    
+    def _build_explanation(
+        self,
+        item: str,
+        item_type: str,
+        severity: AlertSeverity,
+        reasons: List[str],
+        recommendations: List[str],
+        interactions_found: List,
+        contraindications: List[str],
+        high_risk_category: Optional[str],
+        is_self_prescribed: bool
+    ):
+        """
+        Build a causal explanation tree for the safety validation.
+        
+        Returns:
+            CausalExplanationTree with full provenance
+        """
+        import uuid
+        validation_id = str(uuid.uuid4())
+        
+        # Determine trigger based on context
+        if is_self_prescribed:
+            trigger_title = "Self-Prescribed Item Added"
+            trigger_desc = f"Patient initiated addition of {item} ({item_type})"
+        else:
+            trigger_title = "Prescribed Item Added"
+            trigger_desc = f"Doctor prescribed {item} ({item_type})"
+        
+        builder = (
+            ExplanationBuilder.for_safety_validation(validation_id)
+            .with_trigger(trigger_title, trigger_desc, {
+                "item": item,
+                "item_type": item_type,
+                "is_self_prescribed": is_self_prescribed,
+            })
+        )
+        
+        # Build mechanism based on severity and findings
+        if high_risk_category:
+            builder.with_mechanism(
+                f"High-Risk Category: {high_risk_category}",
+                f"{item} belongs to the {high_risk_category} category which requires careful monitoring and should not be self-prescribed",
+                confidence=0.95,
+                mechanism_type="clinical"
+            )
+        elif interactions_found:
+            builder.with_mechanism(
+                "Drug Interaction Detected",
+                f"Potential interactions detected with {len(interactions_found)} current medications/supplements",
+                confidence=0.85,
+                mechanism_type="pharmacological"
+            )
+        elif contraindications:
+            builder.with_mechanism(
+                "Contraindication Detected",
+                f"Contraindicated due to patient conditions: {', '.join(contraindications)}",
+                confidence=0.9,
+                mechanism_type="clinical"
+            )
+        else:
+            if severity == AlertSeverity.INFO:
+                builder.with_mechanism(
+                    "Low Risk Assessment",
+                    "No significant safety concerns identified for this item",
+                    confidence=0.9,
+                    mechanism_type="clinical"
+                )
+            else:
+                builder.with_mechanism(
+                    "Caution Required",
+                    f"Safety evaluation identified concerns requiring attention: {'; '.join(reasons[:2])}",
+                    confidence=0.75,
+                    mechanism_type="clinical"
+                )
+        
+        # Add evidence from reasons
+        if reasons:
+            builder.add_evidence(
+                title="Safety Concerns Identified",
+                description="Reasons for safety assessment",
+                data_points=[DataPoint(name=f"reason_{i+1}", value=r) for i, r in enumerate(reasons)],
+                source="SafetyValidator"
+            )
+        
+        # Add evidence from interactions
+        if interactions_found:
+            builder.add_evidence(
+                title="Interaction Details",
+                description=f"{len(interactions_found)} interactions detected",
+                data_points=[
+                    DataPoint(
+                        name=f"interaction_{i+1}",
+                        value=str(inter) if isinstance(inter, dict) else inter
+                    ) 
+                    for i, inter in enumerate(interactions_found[:5])
+                ],
+                source="InteractionDetector"
+            )
+        
+        # Add evidence from contraindications
+        if contraindications:
+            builder.add_evidence(
+                title="Contraindications",
+                description="Patient conditions that contraindicate this item",
+                data_points=[
+                    DataPoint(name=c, value="contraindicated") 
+                    for c in contraindications
+                ],
+                source="ConditionAnalysis"
+            )
+        
+        # Add recommendations as evidence
+        if recommendations:
+            builder.add_evidence(
+                title="Recommendations",
+                description="Suggested actions based on safety assessment",
+                data_points=[
+                    DataPoint(name=f"recommendation_{i+1}", value=r) 
+                    for i, r in enumerate(recommendations)
+                ],
+                source="SafetyValidator"
+            )
+        
+        # Add affected models
+        builder.add_affected_model(
+            model_name="SafetyValidator",
+            version="1.0.0",
+            contribution=0.6,
+            model_type="rule_based",
+            description="Rule-based safety validation for medications and supplements"
+        )
+        
+        if interactions_found:
+            builder.add_affected_model(
+                model_name="InteractionDetector",
+                version="2.1.0",
+                contribution=0.4,
+                model_type="rule_based",
+                description="Drug-drug and drug-supplement interaction detection"
+            )
+        
+        # Set overall confidence based on severity
+        confidence_map = {
+            AlertSeverity.INFO: 0.9,
+            AlertSeverity.CAUTION: 0.85,
+            AlertSeverity.WARNING: 0.8,
+            AlertSeverity.CRITICAL: 0.75,
+            AlertSeverity.CONTRAINDICATED: 0.95,
+        }
+        builder.with_confidence(confidence_map.get(severity, 0.8))
+        
+        return builder.build()

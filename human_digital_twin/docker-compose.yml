@@ -1,0 +1,133 @@
+version: '3.8'
+
+# ============================================================================
+# Human Digital Twin Platform - Docker Compose
+# ============================================================================
+# Environments: dev, pilot, prod
+# Usage: docker-compose --env-file .env.{environment} up -d
+# ============================================================================
+
+services:
+  # ==========================================================================
+  # API Service
+  # ==========================================================================
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: human-twin-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      - ENVIRONMENT=${ENVIRONMENT:-dev}
+      - API_DEBUG=${API_DEBUG:-false}
+      - USE_SQLITE=false
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-twin_admin}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-twin_secure_pwd_2024}
+      - POSTGRES_DB=${POSTGRES_DB:-human_twin_db}
+      - MONGODB_URL=mongodb://mongo:27017
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - twin-network
+    volumes:
+      - api-logs:/app/logs
+
+  # ==========================================================================
+  # PostgreSQL + TimescaleDB
+  # ==========================================================================
+  postgres:
+    image: timescale/timescaledb:latest-pg15
+    container_name: human-twin-postgres
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-twin_admin}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-twin_secure_pwd_2024}
+      - POSTGRES_DB=${POSTGRES_DB:-human_twin_db}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-twin_admin}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - twin-network
+
+  # ==========================================================================
+  # MongoDB (Document Store)
+  # ==========================================================================
+  mongo:
+    image: mongo:7
+    container_name: human-twin-mongo
+    restart: unless-stopped
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USER:-twin_admin}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD:-twin_secure_pwd_2024}
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - twin-network
+
+  # ==========================================================================
+  # Redis (Cache & Message Queue)
+  # ==========================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: human-twin-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - twin-network
+
+  # ==========================================================================
+  # Nginx (Reverse Proxy) - Production Only
+  # ==========================================================================
+  nginx:
+    image: nginx:alpine
+    container_name: human-twin-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - api
+    networks:
+      - twin-network
+    profiles:
+      - prod
+      - pilot
+
+networks:
+  twin-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  mongo-data:
+  redis-data:
+  api-logs:

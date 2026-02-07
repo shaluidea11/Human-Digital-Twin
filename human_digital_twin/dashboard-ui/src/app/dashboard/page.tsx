@@ -24,6 +24,7 @@ import SettingsPage from '@/components/pages/SettingsPage';
 import AIAssistant from '@/components/AIAssistant';
 import WearableConnectModal from '@/components/wearables/WearableConnectModal';
 import { useHealthData, HealthSnapshot } from '@/hooks/useHealthData';
+import { useAIPrediction, RiskPrediction, AIRecommendation } from '@/hooks/useAIPrediction';
 
 interface UserProfile {
     firstName: string;
@@ -90,7 +91,12 @@ const calculateHealthScore = (profile: UserProfile | null) => {
     return Math.max(0, Math.min(100, score));
 };
 
-export default function Dashboard() {
+import { SimulationProvider } from '@/components/simulation/SimulationProvider';
+import { TimelineScrubber } from '@/components/simulation/TimelineScrubber';
+import { ExplainableOverlay } from '@/components/simulation/ExplainableOverlay';
+
+function DashboardContent() {
+    // ... existing component logic moved here ...
     const [activeTab, setActiveTab] = useState('overview');
     const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -109,6 +115,17 @@ export default function Dashboard() {
         connectDevice,
         deviceStatus
     } = useHealthData();
+
+    // AI Predictions - real data from backend
+    const {
+        predictions,
+        risks: aiRisks,
+        recommendations: aiRecommendations,
+        healthScore: aiHealthScore,
+        insights: aiInsights,
+        loading: aiLoading,
+        refetch: refetchPredictions
+    } = useAIPrediction(userProfile);
 
     // Load user profile from localStorage
     useEffect(() => {
@@ -168,28 +185,16 @@ export default function Dashboard() {
             respiratoryRate: 16,
         } : null);
 
-        // -- Generate Realistic Derived Data based on Profile --
-
-        const risks: Array<{ type: string; level: 'low' | 'moderate' | 'high'; probability: number; trend: 'improving' | 'stable' | 'worsening' }> = userProfile ? [
-            {
-                type: 'Cardiovascular',
-                level: userProfile.systolicBP > 140 ? 'high' : userProfile.systolicBP > 130 ? 'moderate' : 'low',
-                probability: userProfile.systolicBP > 140 ? 0.45 + Math.random() * 0.1 : userProfile.systolicBP > 130 ? 0.25 + Math.random() * 0.05 : 0.10,
-                trend: userProfile.systolicBP > 135 ? 'worsening' : 'stable'
-            },
-            {
-                type: 'Type 2 Diabetes',
-                level: userProfile.fastingGlucose > 126 ? 'high' : userProfile.fastingGlucose > 100 ? 'moderate' : 'low',
-                probability: userProfile.hba1c > 6.5 ? 0.55 : userProfile.hba1c > 5.7 ? 0.25 : 0.08,
-                trend: 'stable'
-            },
-            {
-                type: 'Vitamin D Deficiency',
-                level: 'moderate',
-                probability: 0.35,
-                trend: 'stable'
-            }
-        ] : [];
+        // Use AI-generated predictions from backend (no random data!)
+        const risks = aiRisks.map(r => ({
+            type: r.type,
+            level: r.level,
+            probability: r.probability,
+            trend: r.trend,
+            contributingFactors: r.contributing_factors,
+            confidence: r.confidence,
+            explanation: r.explanation
+        }));
 
         // Generate medication list from profile
         const medicationsList = userProfile?.medications.map(m => ({
@@ -358,6 +363,12 @@ export default function Dashboard() {
 
             {/* Main Content with Margin for Fixed Sidebar */}
             <main className="ml-[280px] min-h-screen relative z-10 p-8">
+
+                {/* Timeline Scrubber - Integrated at the top of content */}
+                <div className="mb-6 sticky top-4 z-50">
+                    <TimelineScrubber />
+                </div>
+
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -411,13 +422,31 @@ export default function Dashboard() {
                         </motion.div>
                     </AnimatePresence>
                 </motion.div>
+
+                {/* Explainable Overlay */}
+                <ExplainableOverlay />
+
             </main>
-            <AIAssistant userProfile={userProfile} getTrend={getTrend} historyCount={history.length} />
+            <AIAssistant
+                userProfile={userProfile}
+                getTrend={getTrend}
+                historyCount={history.length}
+                insights={aiInsights}
+                recommendations={aiRecommendations}
+            />
 
             <WearableConnectModal
                 isOpen={isWearableModalOpen}
                 onClose={() => setIsWearableModalOpen(false)}
             />
         </div>
+    );
+}
+
+export default function Dashboard() {
+    return (
+        <SimulationProvider>
+            <DashboardContent />
+        </SimulationProvider>
     );
 }

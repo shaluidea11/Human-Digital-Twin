@@ -8,6 +8,8 @@ from .diabetes_model import DiabetesRiskModel, RiskResult
 from .cardiovascular_model import CardiovascularRiskModel
 from .deficiency_model import DeficiencyRiskModel
 
+from human_digital_twin.explanations.builder import ExplanationBuilder, explain_risk_prediction
+
 
 class RiskPredictor:
     """
@@ -32,13 +34,22 @@ class RiskPredictor:
         
         # Diabetes risk
         diabetes_risk = self.diabetes_model.predict(patient_data)
+        diabetes_explanation = self._build_risk_explanation(
+            risk_type="diabetes",
+            display_name="Type 2 Diabetes",
+            result=diabetes_risk,
+            model_name=self.diabetes_model.model_name,
+            model_version=self.diabetes_model.model_version,
+            patient_data=patient_data
+        )
         risks.append({
             "type": "diabetes",
             "display_name": "Type 2 Diabetes",
             "risk_level": diabetes_risk.risk_level,
             "probability": diabetes_risk.probability,
             "factors": diabetes_risk.factors,
-            "recommendations": diabetes_risk.recommendations
+            "recommendations": diabetes_risk.recommendations,
+            "explanation": diabetes_explanation.to_dict()
         })
         all_recommendations.extend(diabetes_risk.recommendations)
         
@@ -48,13 +59,22 @@ class RiskPredictor:
         
         # Cardiovascular risk
         cvd_risk = self.cardiovascular_model.predict(patient_data)
+        cvd_explanation = self._build_risk_explanation(
+            risk_type="cardiovascular",
+            display_name="Cardiovascular Disease (10-year)",
+            result=cvd_risk,
+            model_name=self.cardiovascular_model.model_name,
+            model_version=self.cardiovascular_model.model_version,
+            patient_data=patient_data
+        )
         risks.append({
             "type": "cardiovascular",
             "display_name": "Cardiovascular Disease (10-year)",
             "risk_level": cvd_risk.risk_level,
             "probability": cvd_risk.probability,
             "factors": cvd_risk.factors,
-            "recommendations": cvd_risk.recommendations
+            "recommendations": cvd_risk.recommendations,
+            "explanation": cvd_explanation.to_dict()
         })
         all_recommendations.extend(cvd_risk.recommendations)
         
@@ -188,3 +208,112 @@ class RiskPredictor:
             "model_name": self.deficiency_model.model_name,
             "model_version": self.deficiency_model.model_version
         }
+    
+    def _build_risk_explanation(
+        self,
+        risk_type: str,
+        display_name: str,
+        result,  # RiskResult
+        model_name: str,
+        model_version: str,
+        patient_data: Dict[str, Any]
+    ):
+        """
+        Build a causal explanation tree for a risk prediction.
+        
+        Returns:
+            CausalExplanationTree with full provenance
+        """
+        import uuid
+        risk_id = str(uuid.uuid4())
+        
+        builder = (
+            ExplanationBuilder.for_risk(risk_id)
+            .with_trigger(
+                "Risk Assessment Performed",
+                f"Automatic {display_name} risk assessment based on patient data",
+                metadata={
+                    "risk_type": risk_type,
+                    "assessment_type": "comprehensive"
+                }
+            )
+        )
+        
+        # Build mechanism based on risk level
+        if result.risk_level == "high":
+            mechanism_desc = f"High risk identified based on {len(result.factors)} contributing factors. Key concerns: {', '.join(result.factors[:3])}"
+            confidence = 0.85
+        elif result.risk_level == "moderate":
+            mechanism_desc = f"Moderate risk identified. Contributing factors: {', '.join(result.factors[:3])}"
+            confidence = 0.75
+        else:
+            mechanism_desc = f"Low risk identified. Some factors noted: {', '.join(result.factors[:2]) if result.factors else 'None significant'}"
+            confidence = 0.9
+        
+        builder.with_mechanism(
+            f"{display_name} Risk Assessment",
+            mechanism_desc,
+            confidence=confidence,
+            mechanism_type="clinical"
+        )
+        
+        # Add evidence from patient data
+        from human_digital_twin.explanations.builder import DataPoint
+        
+        # Extract key patient data as evidence
+        data_points = []
+        key_fields = ['age', 'bmi', 'blood_pressure', 'cholesterol', 'glucose', 'hba1c', 'smoking', 'family_history']
+        for field in key_fields:
+            if field in patient_data:
+                value = patient_data[field]
+                if isinstance(value, dict):
+                    data_points.append(DataPoint(name=field, value=str(value)))
+                else:
+                    data_points.append(DataPoint(name=field, value=value))
+        
+        if data_points:
+            builder.add_evidence(
+                title="Patient Data Used",
+                description="Clinical data used in risk calculation",
+                data_points=data_points,
+                source="Patient Record"
+            )
+        
+        # Add risk factors as evidence
+        if result.factors:
+            builder.add_evidence(
+                title="Risk Factors Identified",
+                description=f"{len(result.factors)} factors contributing to risk score",
+                data_points=[DataPoint(name=f"factor_{i+1}", value=f) for i, f in enumerate(result.factors)],
+                source=model_name
+            )
+        
+        # Add recommendations as evidence
+        if result.recommendations:
+            builder.add_evidence(
+                title="Recommendations",
+                description="Suggested interventions to reduce risk",
+                data_points=[DataPoint(name=f"rec_{i+1}", value=r) for i, r in enumerate(result.recommendations)],
+                source=model_name
+            )
+        
+        # Add affected model
+        builder.add_affected_model(
+            model_name=model_name,
+            version=model_version,
+            contribution=1.0,
+            model_type="ml",
+            description=f"Machine learning model for {display_name} risk prediction"
+        )
+        
+        # Set uncertainty based on probability
+        prob = result.probability
+        builder.with_uncertainty(
+            lower_bound=max(0, prob - 0.1),
+            upper_bound=min(1, prob + 0.1),
+            confidence_interval=0.95
+        )
+        
+        builder.with_confidence(confidence)
+        
+        return builder.build()

@@ -214,6 +214,8 @@ class SafetyValidation:
     contraindications_found: List[str] = field(default_factory=list)
     interactions_found: List[Dict[str, Any]] = field(default_factory=list)
     lab_concerns: List[str] = field(default_factory=list)
+    # Causal explanation tree for this validation
+    explanation: Optional[Dict[str, Any]] = None
     
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -224,7 +226,8 @@ class SafetyValidation:
             "requires_doctor_approval": self.requires_doctor_approval,
             "contraindications_found": self.contraindications_found,
             "interactions_found": self.interactions_found,
-            "lab_concerns": self.lab_concerns
+            "lab_concerns": self.lab_concerns,
+            "explanation": self.explanation,
         }
 
 

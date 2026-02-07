@@ -16,14 +16,18 @@ interface AIAssistantProps {
     userProfile: any;
     getTrend?: (metric: any) => { change: number; direction: 'up' | 'down' | 'stable'; percentage: number } | null;
     historyCount?: number;
+    insights?: string[];
+    recommendations?: any[];
 }
 
-export default function AIAssistant({ userProfile, getTrend, historyCount = 0 }: AIAssistantProps) {
+export default function AIAssistant({ userProfile, getTrend, historyCount = 0, insights = [], recommendations = [] }: AIAssistantProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState<Message[]>([
         {
             id: '1',
-            text: "Hello! I'm your Twin AI assistant. I can analyze your health metrics, risk factors, and medical records to provide personalized insights. How can I help you today?",
+            text: insights.length > 0
+                ? `Hello! I've analyzed your latest data. ${insights[0]} How strictly should we focus on these risks today?`
+                : "Hello! I'm your Twin AI assistant. I can analyze your health metrics, risk factors, and medical records to provide personalized insights. How can I help you today?",
             sender: 'ai',
             timestamp: new Date(),
         },
