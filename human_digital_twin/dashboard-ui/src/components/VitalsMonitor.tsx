@@ -1,131 +1,128 @@
-'use client';
-
 import { motion } from 'framer-motion';
-import { Heart, Thermometer, Wind, Droplets, Activity, Plus } from 'lucide-react';
-
-interface VitalsData {
-    heartRate: number;
-    bloodPressure: { systolic: number; diastolic: number };
-    temperature: number;
-    spO2: number;
-    respiratoryRate: number;
-}
+import { Activity, Heart, Wind, Droplets } from 'lucide-react';
+import { LineChart, Line, ResponsiveContainer, YAxis } from 'recharts';
 
 interface VitalsMonitorProps {
-    vitals: VitalsData;
+    vitals: {
+        heartRate: number;
+        bloodPressure: {
+            systolic: number;
+            diastolic: number;
+        };
+        temperature: number;
+        spO2: number;
+        respiratoryRate: number;
+    };
 }
 
+// Sparkline Component
+const Sparkline = ({ data, color }: { data: any[], color: string }) => (
+    <div className="h-12 w-24">
+        <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data}>
+                <YAxis domain={['dataMin - 5', 'dataMax + 5']} hide />
+                <Line
+                    type="monotone"
+                    dataKey="value"
+                    stroke={color}
+                    strokeWidth={2}
+                    dot={false}
+                    isAnimationActive={false}
+                />
+            </LineChart>
+        </ResponsiveContainer>
+    </div>
+);
+
+// Mock history data generator
+const generateMockHistory = (baseValue: number, count: number = 20) => {
+    return Array.from({ length: count }).map((_, i) => ({
+        time: i,
+        value: baseValue + (Math.random() * 4 - 2)
+    }));
+};
+
 export default function VitalsMonitor({ vitals }: VitalsMonitorProps) {
-    const vitalCards = [
+    const metrics = [
         {
+            id: 'hr',
             label: 'Heart Rate',
             value: vitals.heartRate,
             unit: 'bpm',
             icon: Heart,
-            status: vitals.heartRate >= 60 && vitals.heartRate <= 100 ? 'normal' : 'warning',
+            color: '#ef4444', // Red
+            data: generateMockHistory(vitals.heartRate)
         },
         {
+            id: 'bp',
             label: 'Blood Pressure',
             value: `${vitals.bloodPressure.systolic}/${vitals.bloodPressure.diastolic}`,
             unit: 'mmHg',
             icon: Activity,
-            status: vitals.bloodPressure.systolic < 130 ? 'normal' : 'warning',
+            color: '#8b5cf6', // Violet
+            data: generateMockHistory(vitals.bloodPressure.systolic) // Graphing systolic
         },
         {
-            label: 'Temperature',
-            value: vitals.temperature,
-            unit: '°F',
-            icon: Thermometer,
-            status: vitals.temperature >= 97 && vitals.temperature <= 99 ? 'normal' : 'warning',
-        },
-        {
+            id: 'spo2',
             label: 'SpO2',
             value: vitals.spO2,
             unit: '%',
             icon: Droplets,
-            status: vitals.spO2 >= 95 ? 'normal' : 'warning',
+            color: '#06b6d4', // Cyan
+            data: generateMockHistory(vitals.spO2)
         },
         {
-            label: 'Respiratory',
+            id: 'rr',
+            label: 'Resp. Rate',
             value: vitals.respiratoryRate,
-            unit: '/min',
+            unit: 'br/min',
             icon: Wind,
-            status: vitals.respiratoryRate >= 12 && vitals.respiratoryRate <= 20 ? 'normal' : 'warning',
-        },
+            color: '#84cc16', // Lime
+            data: generateMockHistory(vitals.respiratoryRate)
+        }
     ];
 
     return (
-        <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-zinc-900/80 backdrop-blur-xl border border-zinc-800 rounded-3xl p-8 h-full"
-        >
-            <div className="flex items-center justify-between mb-8">
-                <div>
-                    <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-1">Vital Signs</h3>
-                    <div className="flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-lime-500 animate-pulse shadow-[0_0_8px_rgba(132,204,22,0.5)]" />
-                        <span className="text-[10px] text-lime-400 font-bold uppercase tracking-wide">Live Monitoring</span>
-                    </div>
-                </div>
-                <button className="w-8 h-8 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center hover:bg-zinc-700 transition-colors text-zinc-400 hover:text-white">
-                    <Plus className="w-4 h-4" />
-                </button>
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {metrics.map((metric, index) => {
+                const Icon = metric.icon;
 
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                {vitalCards.map((vital, index) => {
-                    const Icon = vital.icon;
-                    return (
-                        <motion.div
-                            key={vital.label}
-                            initial={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: index * 0.1 }}
-                            whileHover={{ y: -4 }}
-                            className="bg-zinc-800/50 rounded-2xl p-5 border border-zinc-700/50 hover:border-zinc-600 hover:bg-zinc-800 transition-all group"
-                        >
-                            <div className="flex items-start justify-between mb-3">
-                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${vital.status === 'normal' ? 'bg-zinc-900 text-zinc-400 group-hover:text-lime-400' : 'bg-orange-500/10 text-orange-400'}`}>
-                                    <Icon className="w-4 h-4" />
+                return (
+                    <motion.div
+                        key={metric.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                        className="glass-card rounded-2xl p-4 flex flex-col justify-between group h-40"
+                    >
+                        <div className="flex justify-between items-start">
+                            <div className="flex items-center gap-2">
+                                <div className={`p-1.5 rounded-lg bg-zinc-950/50 border border-white/5`}>
+                                    <Icon className="w-4 h-4" style={{ color: metric.color }} />
                                 </div>
-                                <div className={`w-1.5 h-1.5 rounded-full ${vital.status === 'normal' ? 'bg-zinc-600 group-hover:bg-lime-500' : 'bg-orange-500'}`} />
+                                <span className="text-sm font-medium text-zinc-400">{metric.label}</span>
                             </div>
+                            {/* Live Indicator */}
+                            <span className="flex h-2 w-2 relative">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ backgroundColor: metric.color }}></span>
+                                <span className="relative inline-flex rounded-full h-2 w-2" style={{ backgroundColor: metric.color }}></span>
+                            </span>
+                        </div>
 
+                        <div className="flex items-end justify-between mt-4">
                             <div>
-                                <p className="text-2xl font-bold text-white tracking-tight group-hover:scale-105 transition-transform origin-left">{vital.value}</p>
-                                <div className="flex items-baseline gap-1 mt-1">
-                                    <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">{vital.label}</p>
-                                    <span className="text-[10px] text-zinc-600 font-medium">{vital.unit}</span>
+                                <div className="text-3xl font-bold text-white font-[Outfit] tracking-tight">
+                                    {metric.value}
+                                    <span className="text-xs text-zinc-500 font-normal ml-1 mb-1 inline-block">{metric.unit}</span>
                                 </div>
                             </div>
-                        </motion.div>
-                    );
-                })}
-            </div>
 
-            {/* Simulated ECG with Modern Style */}
-            <div className="mt-8 relative h-24 bg-black/40 rounded-2xl overflow-hidden border border-zinc-800 shadow-inner">
-                <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:20px_20px]"></div>
-                <svg className="w-full h-full relative z-10" viewBox="0 0 400 60" preserveAspectRatio="none">
-                    <motion.path
-                        d="M0,30 L50,30 L60,30 L70,10 L80,50 L90,30 L140,30 L150,30 L160,10 L170,50 L180,30 L230,30 L240,30 L250,10 L260,50 L270,30 L320,30 L330,30 L340,10 L350,50 L360,30 L400,30"
-                        fill="none"
-                        stroke="#84cc16"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        initial={{ pathLength: 0, opacity: 0 }}
-                        animate={{ pathLength: 1, opacity: 1 }}
-                        transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-                        filter="drop-shadow(0 0 4px rgba(132, 204, 22, 0.5))"
-                    />
-                </svg>
-                <div className="absolute top-3 left-4 flex gap-2 items-center">
-                    <span className="w-1.5 h-1.5 bg-lime-500 rounded-full animate-pulse"></span>
-                    <span className="text-lime-500/80 text-[10px] font-mono tracking-widest uppercase">ECG Live</span>
-                </div>
-            </div>
-        </motion.div>
+                            {/* Sparkline Graph */}
+                            <Sparkline data={metric.data} color={metric.color} />
+                        </div>
+                    </motion.div>
+                );
+            })}
+        </div>
     );
 }

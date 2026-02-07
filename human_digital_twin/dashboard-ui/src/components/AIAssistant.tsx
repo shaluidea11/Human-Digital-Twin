@@ -18,9 +18,19 @@ interface AIAssistantProps {
     historyCount?: number;
     insights?: string[];
     recommendations?: any[];
+    currentVitals?: any;
+    onAction?: (action: any) => void;
 }
 
-export default function AIAssistant({ userProfile, getTrend, historyCount = 0, insights = [], recommendations = [] }: AIAssistantProps) {
+export default function AIAssistant({
+    userProfile,
+    getTrend,
+    historyCount = 0,
+    insights = [],
+    recommendations = [],
+    currentVitals,
+    onAction
+}: AIAssistantProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState<Message[]>([
         {
@@ -83,6 +93,15 @@ export default function AIAssistant({ userProfile, getTrend, historyCount = 0, i
             return ` (${dir} ${trend.percentage.toFixed(1)}% from last snapshot)`;
         };
 
+        // Recommendations query
+        if (lowerText.includes('recommend') || lowerText.includes('suggestion') || lowerText.includes('advice')) {
+            if (recommendations && recommendations.length > 0) {
+                const topRec = recommendations[0];
+                return `Based on your AI analysis, I strongly recommend: ${topRec.title}. ${topRec.rationale}`;
+            }
+            return "I recommend maintaining a balanced diet and regular exercise. Update your profile for more specific advice.";
+        }
+
         // Heart rate queries
         if (lowerText.includes('heart') || lowerText.includes('cardiac') || lowerText.includes('pulse')) {
             if (profile?.heartRate) {
@@ -107,7 +126,7 @@ export default function AIAssistant({ userProfile, getTrend, historyCount = 0, i
 
         // Medical records queries
         if (lowerText.includes('medical record') || lowerText.includes('records') || lowerText.includes('documents')) {
-            const recordsSummary = getMedicalRecordsSummary();
+            const recordsSummary = getMedicalRecordsSummary() as any;
             if (recordsSummary.totalRecords === 0) {
                 return "You haven't uploaded any medical records yet. Go to the Reports section to upload and manage your medical documents.";
             }

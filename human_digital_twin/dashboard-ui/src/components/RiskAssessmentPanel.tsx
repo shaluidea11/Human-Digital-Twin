@@ -45,24 +45,24 @@ export default function RiskAssessmentPanel({ risks }: RiskAssessmentPanelProps)
         <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-zinc-900/80 backdrop-blur-xl border border-zinc-800 rounded-3xl p-6 h-full"
+            className="glass-premium rounded-3xl p-6 h-full relative overflow-hidden"
         >
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-6 relative z-10">
                 <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                        <Shield className="w-5 h-5 text-white" />
+                    <div className="p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
+                        <Shield className="w-5 h-5 text-indigo-400" />
                     </div>
                     <div>
-                        <h3 className="text-lg font-semibold text-white">Risk Assessment</h3>
-                        <p className="text-sm text-zinc-500">AI-Powered Analysis</p>
+                        <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider">Risk Analysis</h3>
+                        <p className="text-[10px] text-zinc-500 mt-0.5">AI-Powered Predictions</p>
                     </div>
                 </div>
-                <button className="text-sm text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
-                    View All →
+                <button className="text-xs font-medium text-indigo-400 hover:text-indigo-300 transition-colors uppercase tracking-wider">
+                    View All
                 </button>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3 relative z-10">
                 {risks.map((risk, index) => {
                     const styles = getLevelStyles(risk.level);
 
@@ -72,38 +72,34 @@ export default function RiskAssessmentPanel({ risks }: RiskAssessmentPanelProps)
                             initial={{ opacity: 0, x: -20 }}
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: index * 0.1 }}
-                            className={`p-4 rounded-xl border ${styles.border} ${styles.bg}`}
+                            className="bg-zinc-900/40 rounded-xl p-3 border border-white/5 hover:border-white/10 transition-colors group"
                         >
-                            <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center justify-between mb-3">
                                 <div className="flex items-center gap-2">
                                     {risk.level === 'low' ? (
-                                        <CheckCircle className="w-5 h-5 text-emerald-500" />
+                                        <CheckCircle className="w-4 h-4 text-emerald-500" />
                                     ) : (
-                                        <AlertTriangle className={`w-5 h-5 ${styles.text}`} />
+                                        <AlertTriangle className={`w-4 h-4 ${styles.text}`} />
                                     )}
-                                    <span className="font-semibold text-zinc-200">{risk.type}</span>
+                                    <span className="font-medium text-zinc-200 text-sm">{risk.type}</span>
                                 </div>
-                                <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${styles.bg} ${styles.text}`}>
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${styles.bg} ${styles.text} border ${styles.border}`}>
                                     {risk.level}
                                 </span>
                             </div>
 
-                            <div className="flex items-center justify-between">
-                                <div className="flex-1 mr-4">
-                                    <div className="h-2 bg-black/20 rounded-full overflow-hidden">
-                                        <motion.div
-                                            className={`h-full ${styles.bar}`}
-                                            initial={{ width: 0 }}
-                                            animate={{ width: `${(risk.probability ?? 0) * 100}%` }}
-                                            transition={{ duration: 1, delay: index * 0.1 }}
-                                        />
-                                    </div>
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between text-xs">
+                                    <span className="text-zinc-500">Probability</span>
+                                    <span className="text-zinc-300 font-mono">{(risk.probability * 100).toFixed(0)}%</span>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <span className="text-sm font-medium text-zinc-400">
-                                        {(risk.probability * 100).toFixed(0)}%
-                                    </span>
-                                    {getTrendIcon(risk.trend)}
+                                <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                                    <motion.div
+                                        className={`h-full ${styles.bar}`}
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${(risk.probability ?? 0) * 100}%` }}
+                                        transition={{ duration: 1, delay: index * 0.1 }}
+                                    />
                                 </div>
                             </div>
                         </motion.div>
@@ -112,16 +108,28 @@ export default function RiskAssessmentPanel({ risks }: RiskAssessmentPanelProps)
             </div>
 
             {/* Recommendations */}
-            <div className="mt-6 p-4 bg-indigo-500/10 rounded-xl border border-indigo-500/20">
-                <h4 className="font-medium text-indigo-300 mb-2 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4" /> AI Recommendations
+            <div className="mt-6 p-4 bg-indigo-500/5 rounded-xl border border-indigo-500/10 relative z-10">
+                <h4 className="font-medium text-indigo-400 text-xs uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <Sparkles className="w-3 h-3" /> AI Recommendations
                 </h4>
-                <ul className="text-sm text-indigo-200/80 space-y-1">
-                    <li>• Consider Vitamin D supplementation</li>
-                    <li>• Increase physical activity to 150 min/week</li>
-                    <li>• Schedule follow-up lipid panel in 3 months</li>
+                <ul className="text-xs text-zinc-400 space-y-2">
+                    <li className="flex items-start gap-2">
+                        <span className="text-indigo-500 mt-0.5">•</span>
+                        Consider Vitamin D supplementation
+                    </li>
+                    <li className="flex items-start gap-2">
+                        <span className="text-indigo-500 mt-0.5">•</span>
+                        Increase physical activity to 150 min/week
+                    </li>
+                    <li className="flex items-start gap-2">
+                        <span className="text-indigo-500 mt-0.5">•</span>
+                        Schedule follow-up lipid panel in 3 months
+                    </li>
                 </ul>
             </div>
+
+            {/* Decorative Background Blob */}
+            <div className="absolute -bottom-20 -right-20 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
         </motion.div>
     );
 }

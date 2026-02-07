@@ -60,6 +60,8 @@ const defaultSupplements = [
 export default function MedicationsPage({ patient, medications = [] }: MedicationsPageProps) {
     const [activeSection, setActiveSection] = useState<'medications' | 'supplements' | 'schedule'>('medications');
     const [selectedMed, setSelectedMed] = useState<number | null>(null);
+    const [showAddModal, setShowAddModal] = useState(false);
+    const [newItem, setNewItem] = useState({ name: '', dosage: '', frequency: 'Once daily', purpose: '' });
 
     const displayMedications = medications.length > 0
         ? medications.map(mapMedicationToDisplay)
@@ -174,7 +176,10 @@ export default function MedicationsPage({ patient, medications = [] }: Medicatio
                     <div className="glass rounded-2xl p-6">
                         <div className="flex items-center justify-between mb-6">
                             <h3 className="text-lg font-semibold text-slate-700 capitalize">{activeSection}</h3>
-                            <button className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors">
+                            <button
+                                onClick={() => setShowAddModal(true)}
+                                className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
+                            >
                                 <Plus className="w-4 h-4" />
                                 Add New
                             </button>
@@ -342,6 +347,111 @@ export default function MedicationsPage({ patient, medications = [] }: Medicatio
                     </div>
                 </div>
             </div>
+
+            {/* Add Modal */}
+            {showAddModal && (
+                <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+                    onClick={() => setShowAddModal(false)}
+                >
+                    <motion.div
+                        initial={{ scale: 0.9, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        className="bg-white rounded-2xl p-6 w-full max-w-md mx-4"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between mb-6">
+                            <h3 className="text-lg font-semibold text-slate-800">
+                                Add {activeSection === 'supplements' ? 'Supplement' : 'Medication'}
+                            </h3>
+                            <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-600">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Name</label>
+                                <input
+                                    type="text"
+                                    value={newItem.name}
+                                    onChange={(e) => setNewItem(prev => ({ ...prev, name: e.target.value }))}
+                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    placeholder="Enter name..."
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">Dosage</label>
+                                    <input
+                                        type="text"
+                                        value={newItem.dosage}
+                                        onChange={(e) => setNewItem(prev => ({ ...prev, dosage: e.target.value }))}
+                                        className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                        placeholder="e.g., 10mg"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">Frequency</label>
+                                    <select
+                                        value={newItem.frequency}
+                                        onChange={(e) => setNewItem(prev => ({ ...prev, frequency: e.target.value }))}
+                                        className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    >
+                                        <option>Once daily</option>
+                                        <option>Twice daily</option>
+                                        <option>Three times daily</option>
+                                        <option>As needed</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Purpose</label>
+                                <input
+                                    type="text"
+                                    value={newItem.purpose}
+                                    onChange={(e) => setNewItem(prev => ({ ...prev, purpose: e.target.value }))}
+                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    placeholder="e.g., Blood pressure control"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3 mt-6">
+                            <button
+                                onClick={() => setShowAddModal(false)}
+                                className="flex-1 px-4 py-2 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={() => {
+                                    // Save to localStorage for persistence
+                                    const savedProfile = localStorage.getItem('userProfile');
+                                    if (savedProfile && newItem.name) {
+                                        const profile = JSON.parse(savedProfile);
+                                        profile.medications = profile.medications || [];
+                                        profile.medications.push({
+                                            name: newItem.name,
+                                            dosage: newItem.dosage,
+                                            frequency: newItem.frequency
+                                        });
+                                        localStorage.setItem('userProfile', JSON.stringify(profile));
+                                        alert(`Added ${newItem.name}. Refresh the page to see updates.`);
+                                    }
+                                    setNewItem({ name: '', dosage: '', frequency: 'Once daily', purpose: '' });
+                                    setShowAddModal(false);
+                                }}
+                                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                            >
+                                Add {activeSection === 'supplements' ? 'Supplement' : 'Medication'}
+                            </button>
+                        </div>
+                    </motion.div>
+                </motion.div>
+            )}
         </motion.div>
     );
 }

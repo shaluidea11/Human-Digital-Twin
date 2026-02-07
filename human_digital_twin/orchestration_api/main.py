@@ -35,6 +35,7 @@ from human_digital_twin.orchestration_api.system_metrics_router import router as
 from human_digital_twin.orchestration_api.interactive_router import router as interactive_router
 from human_digital_twin.orchestration_api.compliance_router import router as compliance_router
 from human_digital_twin.orchestration_api.ai_prediction_router import router as ai_prediction_router
+from human_digital_twin.orchestration_api.routers.visual_state import router as visual_state_router
 import asyncio
 
 @asynccontextmanager
@@ -99,6 +100,7 @@ app.include_router(system_metrics_router, prefix="/api/v1", tags=["System Metric
 app.include_router(interactive_router, prefix="/api/v1", tags=["Interactive Simulation"])
 app.include_router(compliance_router, prefix="/api/v1", tags=["Compliance"])
 app.include_router(ai_prediction_router, prefix="/api/v1", tags=["AI Predictions"])
+app.include_router(visual_state_router, prefix="/api/v1", tags=["Visual State"])
 
 
 @app.get("/", tags=["Health"])

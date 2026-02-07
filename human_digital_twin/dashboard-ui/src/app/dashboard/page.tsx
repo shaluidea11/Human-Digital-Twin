@@ -25,6 +25,12 @@ import AIAssistant from '@/components/AIAssistant';
 import WearableConnectModal from '@/components/wearables/WearableConnectModal';
 import { useHealthData, HealthSnapshot } from '@/hooks/useHealthData';
 import { useAIPrediction, RiskPrediction, AIRecommendation } from '@/hooks/useAIPrediction';
+import { useVisualState } from '@/hooks/useVisualState';
+import { useMedications } from '@/hooks/useMedications';
+import VisualStateDebugPanel from '@/components/VisualStateDebugPanel';
+import { UserProvider, useUserContext } from '@/hooks/useUserContext';
+import UserSwitcher from '@/components/UserSwitcher';
+import UserRegistrationModal from '@/components/UserRegistrationModal';
 
 interface UserProfile {
     firstName: string;
@@ -127,6 +133,27 @@ function DashboardContent() {
         refetch: refetchPredictions
     } = useAIPrediction(userProfile);
 
+    // User context - for multi-user support
+    const { activeUser, isLoading: usersLoading } = useUserContext();
+    const [isRegistrationModalOpen, setIsRegistrationModalOpen] = useState(false);
+
+    // Get active patient ID (from user context or fallback to demo)
+    const activePatientId = activeUser?.id || 'demo-patient-1';
+
+    // Medications hook - wired to backend Visual State API (uses active user)
+    const {
+        medications: hookMedications,
+        loading: medicationsLoading,
+        toggleMedication,
+        addFromDatabase,
+        removeMedication,
+        updateDosage,
+        getAdherence,
+        getAvailableMedications,
+        takenCount,
+        totalCount
+    } = useMedications(activePatientId);
+
     // Load user profile from localStorage
     useEffect(() => {
         const savedProfile = localStorage.getItem('userProfile');
@@ -155,37 +182,36 @@ function DashboardContent() {
         }
     };
 
-    const renderContent = () => {
-        // Compute dynamic patient data from profile
-        const patient = userProfile ? {
-            id: 'user-profile',
-            name: `${userProfile.firstName} ${userProfile.lastName}`,
-            age: calculateAge(userProfile.dateOfBirth),
-            gender: userProfile.gender === 'male' ? 'Male' : userProfile.gender === 'female' ? 'Female' : 'Other',
-            healthScore: calculateHealthScore(userProfile),
-            bloodType: userProfile.bloodType,
-            height: userProfile.height,
-            weight: userProfile.weight,
-            conditions: userProfile.conditions,
-            lastCheckup: new Date().toISOString().split('T')[0]
-        } : null;
+    // Compute dynamic patient data from profile
+    const patient = userProfile ? {
+        id: 'user-profile',
+        name: `${userProfile.firstName} ${userProfile.lastName}`,
+        age: calculateAge(userProfile.dateOfBirth),
+        gender: userProfile.gender === 'male' ? 'Male' : userProfile.gender === 'female' ? 'Female' : 'Other',
+        healthScore: calculateHealthScore(userProfile),
+        bloodType: userProfile.bloodType,
+        height: userProfile.height,
+        weight: userProfile.weight,
+        conditions: userProfile.conditions,
+        lastCheckup: new Date().toISOString().split('T')[0]
+    } : null;
 
-        // Use simulated vitals if available, otherwise profile baseline
-        const vitals = simulatedVitals ? {
-            heartRate: simulatedVitals.heartRate,
-            bloodPressure: { systolic: simulatedVitals.systolicBP, diastolic: simulatedVitals.diastolicBP },
-            temperature: simulatedVitals.temperature,
-            spO2: simulatedVitals.spO2,
-            respiratoryRate: simulatedVitals.respiratoryRate
-        } : (userProfile ? {
-            heartRate: userProfile.heartRate,
-            bloodPressure: { systolic: userProfile.systolicBP, diastolic: userProfile.diastolicBP },
-            temperature: 98.6,
-            spO2: 98,
-            respiratoryRate: 16,
-        } : null);
+    // Use simulated vitals if available, otherwise profile baseline
+    const vitals = simulatedVitals ? {
+        heartRate: simulatedVitals.heartRate,
+        bloodPressure: { systolic: simulatedVitals.systolicBP, diastolic: simulatedVitals.diastolicBP },
+        temperature: simulatedVitals.temperature,
+        spO2: simulatedVitals.spO2,
+        respiratoryRate: simulatedVitals.respiratoryRate
+    } : (userProfile ? {
+        heartRate: userProfile.heartRate,
+        bloodPressure: { systolic: userProfile.systolicBP, diastolic: userProfile.diastolicBP },
+        temperature: 98.6,
+        spO2: 98,
+        respiratoryRate: 16,
+    } : null);
 
-        // Use AI-generated predictions from backend (no random data!)
+    const renderContent = () => {        // Use AI-generated predictions from backend (no random data!)
         const risks = aiRisks.map(r => ({
             type: r.type,
             level: r.level,
@@ -196,45 +222,54 @@ function DashboardContent() {
             explanation: r.explanation
         }));
 
-        // Generate medication list from profile
-        const medicationsList = userProfile?.medications.map(m => ({
-            name: m.name,
-            dosage: m.dosage,
-            frequency: m.frequency,
-            nextDose: '8:00 AM',
-            taken: Math.random() > 0.5
-        })) || [];
+        // Use medications hook - wired to backend
+        // This replaces the static profile-based medications
+        // const medicationsList is now provided by useMedications hook below
 
-        // Generate anatomy status based on profile conditions
+        // Generate anatomy status based on AI Risks
+        const getOrganStatus = (organ: string) => {
+            const risk = aiRisks.find(r => r.type.toLowerCase().includes(organ.toLowerCase()));
+            if (!risk) return 'Healthy';
+            if (risk.level === 'high') return 'Critical';
+            if (risk.level === 'moderate') return 'Monitor';
+            return 'Healthy';
+        };
+
         const anatomyData = {
             brain: { status: 'Healthy', metrics: [{ label: 'Cognitive', value: '95/100' }] },
             heart: {
-                status: userProfile?.conditions.some(c => c.toLowerCase().includes('heart') || c.toLowerCase().includes('cardio')) ? 'Monitor' : 'Healthy',
+                status: getOrganStatus('cardiovascular') === 'Critical' ? 'Critical' : getOrganStatus('cardiovascular') === 'Monitor' ? 'Monitor' : 'Healthy',
                 metrics: [{ label: 'EF', value: '60%' }]
             },
             lungs: { status: 'Healthy', metrics: [{ label: 'SpO2', value: `${vitals?.spO2}%` }] },
-            liver: { status: 'Healthy', metrics: [{ label: 'ALT', value: 'Normal' }] },
+            liver: {
+                status: getOrganStatus('liver'),
+                metrics: [{ label: 'ALT', value: 'Normal' }]
+            },
             stomach: { status: 'Healthy', metrics: [{ label: 'Digestion', value: 'Good' }] },
-            kidneys: { status: 'Healthy', metrics: [{ label: 'GFR', value: 'Normal' }] },
+            kidneys: {
+                status: getOrganStatus('kidney'),
+                metrics: [{ label: 'GFR', value: 'Normal' }]
+            },
         };
 
         // Generate Nutrition Data
         const nutritionData = {
-            calories: 1850 + Math.floor(Math.random() * 200),
-            waterIntake: 5 + Math.floor(Math.random() * 3),
-            macros: [
-                { name: 'Protein', value: 30, color: '#f43f5e' },
-                { name: 'Carbs', value: 45, color: '#84cc16' },
-                { name: 'Fat', value: 25, color: '#f97316' },
-            ],
+            calories: { current: 1850, target: 2200 },
+            waterIntake: { current: 5, target: 8 },
+            macros: {
+                protein: { current: 120, target: 180 },
+                carbs: { current: 200, target: 250 },
+                fats: { current: 55, target: 70 }
+            },
             weeklyData: [
-                { day: 'Mon', calories: 2100, target: 2000 },
-                { day: 'Tue', calories: 1850, target: 2000 },
-                { day: 'Wed', calories: 2200, target: 2000 },
-                { day: 'Thu', calories: 1950, target: 2000 },
-                { day: 'Fri', calories: 2050, target: 2000 },
-                { day: 'Sat', calories: 2300, target: 2000 },
-                { day: 'Sun', calories: 1900, target: 2000 },
+                { day: 'Mon', water: 6 },
+                { day: 'Tue', water: 7 },
+                { day: 'Wed', water: 5 },
+                { day: 'Thu', water: 8 },
+                { day: 'Fri', water: 6 },
+                { day: 'Sat', water: 4 },
+                { day: 'Sun', water: 7 }
             ]
         };
 
@@ -275,30 +310,82 @@ function DashboardContent() {
                         initial="initial"
                         animate="animate"
                         exit="exit"
-                        className="grid grid-cols-12 gap-6"
+                        className="space-y-6"
                     >
-                        <div className="col-span-12 lg:col-span-4">
-                            <HealthScoreCard score={patient?.healthScore || 0} />
+                        {/* PRIMARY: 3D Anatomy as Visual Center */}
+                        <div className="grid grid-cols-12 gap-6">
+                            {/* 3D Anatomy - PRIMARY ELEMENT - Takes 8 columns */}
+                            <div className="col-span-12 xl:col-span-8">
+                                <div className="bg-gradient-to-br from-zinc-900/90 via-zinc-900/50 to-zinc-950 rounded-3xl border border-zinc-800 p-1 shadow-2xl">
+                                    <AnatomyViewer isLarge={true} patientId={activePatientId} />
+                                </div>
+                            </div>
+
+                            {/* Supporting Info - Right Column */}
+                            <div className="col-span-12 xl:col-span-4 space-y-4">
+                                {/* Health Score */}
+                                <HealthScoreCard score={patient?.healthScore || 0} />
+
+                                {/* Quick Vitals Summary */}
+                                <div className="bg-zinc-900/80 backdrop-blur-xl border border-zinc-800 rounded-2xl p-4">
+                                    <h4 className="text-sm font-semibold text-zinc-400 mb-3">Live Vitals</h4>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="bg-zinc-800/50 rounded-xl p-3 text-center">
+                                            <p className="text-2xl font-bold text-white">{vitals?.heartRate || '--'}</p>
+                                            <p className="text-xs text-zinc-500">Heart Rate</p>
+                                        </div>
+                                        <div className="bg-zinc-800/50 rounded-xl p-3 text-center">
+                                            <p className="text-2xl font-bold text-white">{vitals?.bloodPressure?.systolic || '--'}/{vitals?.bloodPressure?.diastolic || '--'}</p>
+                                            <p className="text-xs text-zinc-500">Blood Pressure</p>
+                                        </div>
+                                        <div className="bg-zinc-800/50 rounded-xl p-3 text-center">
+                                            <p className="text-2xl font-bold text-cyan-400">{vitals?.spO2 || '--'}%</p>
+                                            <p className="text-xs text-zinc-500">SpO2</p>
+                                        </div>
+                                        <div className="bg-zinc-800/50 rounded-xl p-3 text-center">
+                                            <p className="text-2xl font-bold text-white">{vitals?.temperature?.toFixed(1) || '--'}°F</p>
+                                            <p className="text-xs text-zinc-500">Temp</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Medications Quick View */}
+                                <MedicationTracker
+                                    medications={hookMedications}
+                                    loading={medicationsLoading}
+                                    onToggleMedication={toggleMedication}
+                                    onAddFromDatabase={addFromDatabase}
+                                    onRemoveMedication={removeMedication}
+                                    onUpdateDosage={updateDosage}
+                                    availableMedications={getAvailableMedications()}
+                                    getAdherence={getAdherence}
+                                />
+                            </div>
                         </div>
-                        <div className="col-span-12 lg:col-span-8">
-                            <VitalsMonitor vitals={vitals || { heartRate: 0, bloodPressure: { systolic: 0, diastolic: 0 }, temperature: 0, spO2: 0, respiratoryRate: 0 }} />
+
+                        {/* SECONDARY: Supporting Charts */}
+                        <div className="grid grid-cols-12 gap-6">
+                            {/* Full Vitals Monitor */}
+                            <div className="col-span-12 lg:col-span-8">
+                                <VitalsMonitor vitals={vitals || { heartRate: 0, bloodPressure: { systolic: 0, diastolic: 0 }, temperature: 0, spO2: 0, respiratoryRate: 0 }} />
+                            </div>
+
+                            {/* Risk Assessment */}
+                            <div className="col-span-12 lg:col-span-4">
+                                <RiskAssessmentPanel risks={risks} />
+                            </div>
                         </div>
-                        <div className="col-span-12 lg:col-span-6">
-                            <RiskAssessmentPanel risks={risks} />
-                        </div>
-                        <div className="col-span-12 lg:col-span-6">
-                            <AnatomyViewer organData={anatomyData} />
-                        </div>
-                        <div className="col-span-12 lg:col-span-4">
-                            <MedicationTracker medications={medicationsList} />
-                        </div>
-                        <div className="col-span-12 lg:col-span-8">
-                            <NutritionPanel
-                                calories={nutritionData.calories}
-                                waterIntake={nutritionData.waterIntake}
-                                macros={nutritionData.macros}
-                                weeklyData={nutritionData.weeklyData}
-                            />
+
+                        {/* TERTIARY: Nutrition */}
+                        <div className="grid grid-cols-12 gap-6">
+                            <div className="col-span-12">
+                                <NutritionPanel
+                                    calories={nutritionData.calories}
+                                    waterIntake={nutritionData.waterIntake}
+                                    macros={nutritionData.macros}
+                                    weeklyData={nutritionData.weeklyData}
+                                />
+                            </div>
                         </div>
                     </motion.div>
                 );
@@ -364,89 +451,68 @@ function DashboardContent() {
             {/* Main Content with Margin for Fixed Sidebar */}
             <main className="ml-[280px] min-h-screen relative z-10 p-8">
 
+                {/* Header Section */}
+                <header className="flex justify-between items-center mb-8">
+                    <div>
+                        <h2 className="text-3xl font-bold text-white tracking-tight">{pageInfo.title}</h2>
+                        <p className="text-zinc-400 mt-1">{pageInfo.subtitle}</p>
+                    </div>
+
+                    {/* Top Right Actions */}
+                    <div className="flex items-center gap-4">
+                        <div className="glass-premium px-4 py-2 rounded-xl flex items-center gap-3">
+                            <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                            <span className="text-xs font-semibold tracking-wider text-zinc-300">LIVE MONITORING</span>
+                        </div>
+                        <UserSwitcher onCreateNew={() => setIsRegistrationModalOpen(true)} />
+                    </div>
+                </header>
+
                 {/* Timeline Scrubber - Integrated at the top of content */}
-                <div className="mb-6 sticky top-4 z-50">
+                <div className="mb-8 sticky top-4 z-50">
                     <TimelineScrubber />
                 </div>
 
                 <motion.div
+                    key={activeTab}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6 }}
-                    className="max-w-[1600px] mx-auto"
+                    transition={{ duration: 0.4 }}
                 >
-                    {/* Header */}
-                    <motion.header
-                        className="flex items-center justify-between mb-8"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: 0.1 }}
-                    >
-                        <motion.div
-                            initial={{ y: -20 }}
-                            animate={{ y: 0 }}
-                            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.2 }}
-                        >
-                            <h2 className="text-3xl font-bold text-white tracking-tight">{pageInfo.title}</h2>
-                            <p className="text-zinc-500 mt-1">{pageInfo.subtitle}</p>
-                        </motion.div>
-
-                        <motion.div
-                            initial={{ y: -20, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1], delay: 0.3 }}
-                            className="flex items-center gap-4"
-                        >
-                            <div className="flex items-center gap-3 px-4 py-2 bg-zinc-900/80 backdrop-blur-xl rounded-xl border border-zinc-800">
-                                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-lime-500 to-emerald-500 flex items-center justify-center text-black font-bold text-sm shadow-lg">
-                                    {userProfile ? `${userProfile.firstName?.[0] || ''}${userProfile.lastName?.[0] || ''}` : <User className="w-4 h-4" />}
-                                </div>
-                                <div className="text-sm">
-                                    <p className="font-semibold text-white">{userProfile ? `${userProfile.firstName} ${userProfile.lastName}` : 'Guest'}</p>
-                                    <p className="text-zinc-500 text-xs">{userProfile?.bloodType ? `Type ${userProfile.bloodType}` : 'Set up profile'}</p>
-                                </div>
-                            </div>
-                        </motion.div>
-                    </motion.header>
-
-                    {/* Content Area */}
-                    <AnimatePresence mode="wait">
-                        <motion.div
-                            key={activeTab}
-                            initial={{ opacity: 0, scale: 0.98 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.98 }}
-                            transition={{ duration: 0.4 }}
-                        >
-                            {renderContent()}
-                        </motion.div>
-                    </AnimatePresence>
+                    {renderContent()}
                 </motion.div>
-
-                {/* Explainable Overlay */}
-                <ExplainableOverlay />
-
             </main>
+
             <AIAssistant
                 userProfile={userProfile}
                 getTrend={getTrend}
-                historyCount={history.length}
-                insights={aiInsights}
-                recommendations={aiRecommendations}
+                currentVitals={vitals}
+                onAction={(action) => console.log('AI Action:', action)}
             />
 
             <WearableConnectModal
                 isOpen={isWearableModalOpen}
                 onClose={() => setIsWearableModalOpen(false)}
             />
-        </div>
+
+            {/* User Registration Modal */}
+            <UserRegistrationModal
+                isOpen={isRegistrationModalOpen}
+                onClose={() => setIsRegistrationModalOpen(false)}
+            />
+
+            {/* Debug Panel - Shows raw visual state from API */}
+            <VisualStateDebugPanel patientId={activePatientId} />
+        </div >
     );
 }
 
 export default function Dashboard() {
     return (
-        <SimulationProvider>
-            <DashboardContent />
-        </SimulationProvider>
+        <UserProvider>
+            <SimulationProvider>
+                <DashboardContent />
+            </SimulationProvider>
+        </UserProvider>
     );
 }

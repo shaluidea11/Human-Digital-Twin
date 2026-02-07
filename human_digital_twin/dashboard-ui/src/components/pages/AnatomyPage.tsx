@@ -32,7 +32,7 @@ const getOrganStatus = (organ: string, conditions: string[] = []) => {
     return hasCondition ? 'Monitor' : 'Healthy';
 };
 
-import HumanBodyModel, { defaultOrgans } from '../HumanBodyModel';
+import HumanBodyModel, { ORGANS, OrganDefinition } from '../HumanBodyModel';
 
 
 const getOrganInfo = (organ: string, status: string) => {
@@ -203,7 +203,7 @@ export default function AnatomyPage({ patient }: AnatomyPageProps) {
 
                             {/* Organ Quick Select */}
                             <div className="mt-4 flex gap-2 flex-wrap justify-center">
-                                {defaultOrgans.map((organ) => (
+                                {ORGANS.map((organ: OrganDefinition) => (
                                     <button
                                         key={organ.name}
                                         onClick={() => setSelectedOrgan(organ.name)}
