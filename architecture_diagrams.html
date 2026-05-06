@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Human Digital Twin — System Architecture</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0f19;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #1e3a5f;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --gradient-1: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+      --gradient-2: linear-gradient(135deg, #0ea5e9 0%, #6366f1 50%, #a855f7 100%);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated background ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(56,189,248,.08) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(129,140,248,.06) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page { position: relative; z-index: 1; }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      padding: 3.5rem 1.5rem 2rem;
+    }
+    header .badge {
+      display: inline-block;
+      background: rgba(56,189,248,.12);
+      border: 1px solid rgba(56,189,248,.25);
+      color: var(--accent);
+      font-size: .75rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: .35rem 1rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+    header h1 {
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 800;
+      background: var(--gradient-2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.2;
+    }
+    header p {
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      margin-top: .6rem;
+      max-width: 600px;
+      margin-inline: auto;
+    }
+
+    /* ── Tab Navigation ── */
+    .tabs {
+      display: flex;
+      justify-content: center;
+      gap: .5rem;
+      padding: 0 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: .9rem;
+      font-weight: 600;
+      padding: .7rem 1.6rem;
+      border-radius: .75rem;
+      cursor: pointer;
+      transition: all .25s ease;
+    }
+    .tab-btn:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .tab-btn.active {
+      background: var(--gradient-1);
+      border-color: transparent;
+      color: #0b0f19;
+    }
+
+    /* ── Diagram Cards ── */
+    .diagram-section {
+      display: none;
+      max-width: 1400px;
+      margin: 0 auto 3rem;
+      padding: 0 1.5rem;
+      animation: fadeIn .4s ease;
+    }
+    .diagram-section.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      overflow: hidden;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-header .icon {
+      width: 36px; height: 36px;
+      border-radius: .6rem;
+      display: grid; place-items: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+    .card-header .icon.blue  { background: rgba(56,189,248,.15); }
+    .card-header .icon.violet { background: rgba(129,140,248,.15); }
+    .card-header h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .card-header span {
+      font-size: .8rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+    .card-body {
+      padding: 2rem 1.5rem;
+      overflow-x: auto;
+    }
+
+    /* ── Mermaid overrides ── */
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+    .mermaid svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--text-muted);
+      font-size: .8rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <!-- ─── Header ─── -->
+    <header>
+      <div class="badge">Architecture Overview</div>
+      <h1>Human Digital Twin Platform</h1>
+      <p>AI-Powered Preventive Healthcare Simulation — System Architecture Diagrams</p>
+    </header>
+
+    <!-- ─── Tab Buttons ─── -->
+    <nav class="tabs">
+      <button class="tab-btn active" data-target="high-level" id="tab-high-level">🏗️ High-Level Architecture</button>
+      <button class="tab-btn" data-target="layered" id="tab-layered">📐 Layered Architecture</button>
+    </nav>
+
+    <!-- ════════════════════════════════════════════════════════
+         DIAGRAM 1 — HIGH-LEVEL SYSTEM ARCHITECTURE
+         ════════════════════════════════════════════════════════ -->
+    <section class="diagram-section active" id="high-level">
+      <div class="card">
+        <div class="card-header">
+          <div class="icon blue">🏗️</div>
+          <div>
+            <h2>High-Level System Architecture</h2>
+            <span>End-to-end data flow across all major subsystems</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <pre class="mermaid">
+graph TB
+  %% ── Styling ──
+  classDef frontend fill:#0ea5e9,stroke:#0284c7,color:#fff,rx:12
+  classDef api fill:#6366f1,stroke:#4f46e5,color:#fff,rx:12
+  classDef ai fill:#a855f7,stroke:#9333ea,color:#fff,rx:12
+  classDef sim fill:#f59e0b,stroke:#d97706,color:#fff,rx:12
+  classDef state fill:#10b981,stroke:#059669,color:#fff,rx:12
+  classDef data fill:#ef4444,stroke:#dc2626,color:#fff,rx:12
+  classDef infra fill:#64748b,stroke:#475569,color:#fff,rx:12
+  classDef ext fill:#78716c,stroke:#57534e,color:#fff,rx:12
+  classDef output fill:#ec4899,stroke:#db2777,color:#fff,rx:12
+
+  %% ── External Sources ──
+  subgraph EXT["🌐 External Data Sources"]
+    direction LR
+    GFIT["Google Fit API"]
+    FHIR_EXT["FHIR / HL7 Systems"]
+    DICOM_EXT["DICOM Sources"]
+    EHR["EHR Systems"]
+  end
+
+  %% ── Frontend ──
+  subgraph FE["🖥️ Presentation Layer"]
+    direction LR
+    DASH["Dashboard UI<br/><i>Next.js · React · TypeScript</i>"]
+    VIS["Visual State Adapter"]
+    PUI["Predictive UI<br/><i>Organs · Timeline · Comparison</i>"]
+  end
+
+  %% ── API Gateway ──
+  subgraph API["⚡ API & Orchestration Layer"]
+    direction LR
+    ORCH["Orchestration API<br/><i>FastAPI Gateway</i>"]
+    COMPLY_MW["Compliance Middleware"]
+    RATE["Rate Limiter"]
+  end
+
+  %% ── Intelligence ──
+  subgraph INTEL["🧠 AI & Intelligence Layer"]
+    direction LR
+    RISK["Risk Prediction<br/><i>Cardio · Diabetes · Deficiency</i>"]
+    IRIL_M["IRIL Engine<br/><i>Interaction & Response<br/>Intelligence</i>"]
+    NUTR["Nutrition AI<br/><i>Diet Planner · Analyzer</i>"]
+    SUPP["Supplement Engine"]
+    BI["Business Intelligence<br/><i>Adherence · Confidence ·<br/>Narratives</i>"]
+    EXPLAIN["Explanation Generator"]
+    INTEL_CORE["Intelligence Core<br/><i>Scenario Comparison ·<br/>Adherence Model</i>"]
+  end
+
+  %% ── Simulation ──
+  subgraph SIM["🔬 Simulation Layer"]
+    direction LR
+    BIO["Biological Simulator<br/><i>Organ State · Physiology ·<br/>Compound Effects</i>"]
+    SIM_ENG["Simulation Engine<br/><i>Continuous Physiology ·<br/>Organ Memory</i>"]
+    SIM_ORCH["Simulation Orchestrator<br/><i>Scenario Runner ·<br/>Cohort Service</i>"]
+  end
+
+  %% ── Digital Twin State ──
+  subgraph STATE["💡 Digital Twin State"]
+    direction LR
+    DTS["Twin State<br/><i>Unified State · Causality ·<br/>Prediction Horizon</i>"]
+    TSM["Twin State Manager"]
+    UIE["Unified Interaction<br/>Engine<br/><i>Event Processor ·<br/>Effect Computer</i>"]
+  end
+
+  %% ── Data Ingestion ──
+  subgraph INGEST["📥 Data Ingestion Layer"]
+    direction LR
+    DI["Data Ingestion<br/><i>CRUD · FHIR Adapter</i>"]
+    WEAR["Wearable Sync<br/><i>Google Fit · OAuth · Poller</i>"]
+    EHR_INT["EHR Integration<br/><i>FHIR Ingestion ·<br/>Patient Mapper</i>"]
+    DICOM_P["DICOM Pipeline"]
+  end
+
+  %% ── Knowledge ──
+  subgraph KNOW["📚 Knowledge & Clinical"]
+    direction LR
+    CK["Clinical Knowledge<br/><i>Drug Library ·<br/>Patient Archetypes</i>"]
+    KS["Knowledge Service<br/><i>RxNorm · Drug Seeding</i>"]
+    COMP["Compliance<br/><i>HIPAA · GDPR</i>"]
+  end
+
+  %% ── Infrastructure ──
+  subgraph INFRA["🏛️ Infrastructure"]
+    direction LR
+    PG["PostgreSQL<br/><i>TimescaleDB</i>"]
+    MONGO["MongoDB"]
+    REDIS["Redis"]
+    KAFKA["Apache Kafka"]
+    FHIR_SRV["HAPI-FHIR<br/>Server"]
+    KC["Keycloak<br/><i>Auth</i>"]
+    ORT["Orthanc<br/><i>DICOM Server</i>"]
+  end
+
+  %% ── Output ──
+  subgraph OUT["📄 Output"]
+    direction LR
+    PDF["PDF Report Engine"]
+    EXPL_OUT["Explanations Service"]
+  end
+
+  %% ── Connections ──
+  EXT --> INGEST
+  GFIT --> WEAR
+  FHIR_EXT --> EHR_INT
+  DICOM_EXT --> DICOM_P
+  EHR --> EHR_INT
+
+  DASH --> ORCH
+  VIS --> DASH
+  PUI --> DASH
+
+  ORCH --> RISK
+  ORCH --> IRIL_M
+  ORCH --> BIO
+  ORCH --> SIM_ORCH
+  ORCH --> DTS
+  ORCH --> NUTR
+  ORCH --> BI
+  ORCH --> PDF
+
+  COMPLY_MW -.-> ORCH
+  RATE -.-> ORCH
+
+  RISK --> DTS
+  IRIL_M --> DTS
+  INTEL_CORE --> SIM_ORCH
+  EXPLAIN --> EXPL_OUT
+
+  BIO --> DTS
+  SIM_ENG --> BIO
+  SIM_ORCH --> SIM_ENG
+  SIM_ORCH --> BIO
+
+  UIE --> DTS
+  TSM --> DTS
+
+  INGEST --> STATE
+  DI --> PG
+  DI --> MONGO
+  WEAR --> KAFKA
+  EHR_INT --> FHIR_SRV
+
+  CK --> RISK
+  CK --> IRIL_M
+  KS --> SUPP
+  COMP -.-> API
+
+  DTS --> PG
+  DTS --> REDIS
+  KAFKA --> UIE
+
+  KC -.-> ORCH
+  ORT --> DICOM_P
+
+  PDF --> DASH
+  EXPL_OUT --> DASH
+
+  %% ── Apply classes ──
+  class DASH,VIS,PUI frontend
+  class ORCH,COMPLY_MW,RATE api
+  class RISK,IRIL_M,NUTR,SUPP,BI,EXPLAIN,INTEL_CORE ai
+  class BIO,SIM_ENG,SIM_ORCH sim
+  class DTS,TSM,UIE state
+  class DI,WEAR,EHR_INT,DICOM_P data
+  class PG,MONGO,REDIS,KAFKA,FHIR_SRV,KC,ORT infra
+  class GFIT,FHIR_EXT,DICOM_EXT,EHR ext
+  class PDF,EXPL_OUT output
+          </pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════
+         DIAGRAM 2 — LAYERED SYSTEM ARCHITECTURE
+         ════════════════════════════════════════════════════════ -->
+    <section class="diagram-section" id="layered">
+      <div class="card">
+        <div class="card-header">
+          <div class="icon violet">📐</div>
+          <div>
+            <h2>Layered System Architecture</h2>
+            <span>Vertical layer decomposition with module-level detail</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <pre class="mermaid">
+block-beta
+  columns 1
+
+  block:HEADER:1
+    columns 1
+    space
+  end
+
+  block:L1["🖥️  LAYER 1 — PRESENTATION"]:1
+    columns 4
+    L1A["Dashboard UI\n(Next.js · React · TS · Tailwind)"]
+    L1B["Predictive UI\nOrgans · Timeline\nComparison · Session"]
+    L1C["Visual State Adapter\nState → UI Mapping"]
+    L1D["Living UI Schemas\nDynamic Components"]
+  end
+
+  space
+
+  block:L2["⚡  LAYER 2 — API GATEWAY & ORCHESTRATION"]:1
+    columns 5
+    L2A["Orchestration API\n(FastAPI)"]
+    L2B["AI Prediction\nRouter"]
+    L2C["Interactive\nRouter"]
+    L2D["Clinical Coverage\nRouter"]
+    L2E["Health / Demo\nRouters"]
+  end
+
+  space
+
+  block:L2X["🛡️  LAYER 2a — CROSS-CUTTING MIDDLEWARE"]:1
+    columns 5
+    L2X1["Compliance\nMiddleware"]
+    L2X2["Rate\nLimiting"]
+    L2X3["API\nVersioning"]
+    L2X4["Audit\nLogger"]
+    L2X5["Telemetry &\nMonitoring"]
+  end
+
+  space
+
+  block:L3["🧠  LAYER 3 — AI & INTELLIGENCE"]:1
+    columns 5
+    L3A["Risk Prediction\nCardio · Diabetes\nDeficiency Models"]
+    L3B["IRIL Engine\nCore · Interaction\nSafety Filters"]
+    L3C["Nutrition AI\nDiet Planner\nNutrient Analyzer"]
+    L3D["Supplement Engine\nSupplement DB\nTiming Optimizer"]
+    L3E["Business Intelligence\nAdherence · Confidence\nNarratives · Outcomes"]
+  end
+
+  space
+
+  block:L4["🔬  LAYER 4 — SIMULATION"]:1
+    columns 4
+    L4A["Biological Simulator\nOrgan State\nPhysiological Curves\nCompound Effects"]
+    L4B["Simulation Engine\nContinuous Physiology\nCompounding Effects\nOrgan Memory"]
+    L4C["Simulation Orchestrator\nScenario Runner\nCohort Service\nExplanation Engine"]
+    L4D["Simulation Controller\n& Mode Manager"]
+  end
+
+  space
+
+  block:L5["💡  LAYER 5 — DIGITAL TWIN STATE"]:1
+    columns 4
+    L5A["Digital Twin State\nUnified State\nCausality Graph\nPrediction Horizon"]
+    L5B["Twin State Manager\nState Lifecycle\nPersistence"]
+    L5C["Unified Interaction Engine\nEvent Processor\nEffect Computer\nInteraction Analyzer"]
+    L5D["Intelligence Core\nAdherence Model\nConfidence Engine\nScenario Comparison"]
+  end
+
+  space
+
+  block:L6["📥  LAYER 6 — DATA INGESTION & INTEGRATION"]:1
+    columns 4
+    L6A["Data Ingestion\nCRUD Operations\nFHIR Adapter\nSchemas"]
+    L6B["Wearable Sync\nGoogle Fit\nOAuth 2.0\nPoller Service"]
+    L6C["EHR Integration\nFHIR Ingestion\nPatient Mapper"]
+    L6D["DICOM Pipeline\nMedical Imaging\nOrthanc Proxy"]
+  end
+
+  space
+
+  block:L7["📚  LAYER 7 — KNOWLEDGE & CLINICAL"]:1
+    columns 4
+    L7A["Clinical Knowledge\nDrug Library\nKnowledge Base\nPatient Archetypes"]
+    L7B["Knowledge Service\nRxNorm Client\nDrug Seeding\nLookup Service"]
+    L7C["Explanation Generator\nAI Explanations\nEvidence Chains"]
+    L7D["Compliance\nHIPAA Scaffolding\nGDPR Framework\nSafety Guardrails"]
+  end
+
+  space
+
+  block:L8["📄  LAYER 8 — OUTPUT & REPORTING"]:1
+    columns 3
+    L8A["PDF Report Engine\nWeasyPrint · Jinja2\nClinical Reports"]
+    L8B["Explanations Service\nPatient-Facing\nNarratives"]
+    L8C["System Metrics\nPerformance\nDashboard"]
+  end
+
+  space
+
+  block:L9["🏛️  LAYER 9 — INFRASTRUCTURE & PERSISTENCE"]:1
+    columns 7
+    L9A["PostgreSQL\nTimescaleDB"]
+    L9B["MongoDB\nHealth Docs"]
+    L9C["Redis\nCache · Sessions"]
+    L9D["Apache Kafka\nEvent Stream"]
+    L9E["HAPI-FHIR\nServer"]
+    L9F["Keycloak\nAuth · IAM"]
+    L9G["Orthanc\nDICOM Server"]
+  end
+
+  space
+
+  block:SHARED["⚙️  SHARED UTILITIES (Cross-Layer)"]:1
+    columns 6
+    SHA["Config\nManagement"]
+    SHB["Database\nAbstraction"]
+    SHC["Pydantic\nModels"]
+    SHD["Safety\nGuardrails"]
+    SHE["Feature\nFlags"]
+    SHF["Scalability\nInfrastructure"]
+  end
+
+  %% ── Flow arrows between layers ──
+  L1 --> L2
+  L2 --> L3
+  L2X -.- L2
+  L3 --> L4
+  L4 --> L5
+  L5 --> L6
+  L6 --> L7
+  L7 --> L8
+  L8 --> L9
+  SHARED -.- L2
+  SHARED -.- L3
+  SHARED -.- L4
+  SHARED -.- L5
+  SHARED -.- L6
+
+  %% ── Styling ──
+  style L1 fill:#0e4a6e,stroke:#0ea5e9,color:#e0f2fe
+  style L2 fill:#312e81,stroke:#6366f1,color:#e0e7ff
+  style L2X fill:#1e1b4b,stroke:#818cf8,color:#c7d2fe,stroke-dasharray:6
+  style L3 fill:#581c87,stroke:#a855f7,color:#f3e8ff
+  style L4 fill:#78350f,stroke:#f59e0b,color:#fef3c7
+  style L5 fill:#064e3b,stroke:#10b981,color:#d1fae5
+  style L6 fill:#7f1d1d,stroke:#ef4444,color:#fee2e2
+  style L7 fill:#1e3a5f,stroke:#38bdf8,color:#e0f2fe
+  style L8 fill:#831843,stroke:#ec4899,color:#fce7f3
+  style L9 fill:#334155,stroke:#94a3b8,color:#e2e8f0
+  style SHARED fill:#1c1917,stroke:#78716c,color:#d6d3d1,stroke-dasharray:4
+  style HEADER fill:transparent,stroke:transparent
+          </pre>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Human Digital Twin Platform — Architecture Diagrams &copy; 2026
+    </footer>
+  </div>
+
+  <!-- ─── Scripts ─── -->
+  <script>
+    // Initialize Mermaid
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      themeVariables: {
+        primaryColor: '#6366f1',
+        primaryTextColor: '#e2e8f0',
+        primaryBorderColor: '#4f46e5',
+        lineColor: '#64748b',
+        secondaryColor: '#1e293b',
+        tertiaryColor: '#111827',
+        fontSize: '14px',
+        fontFamily: 'Inter, system-ui, sans-serif',
+      },
+      flowchart: {
+        htmlLabels: true,
+        curve: 'basis',
+        padding: 20,
+        nodeSpacing: 40,
+        rankSpacing: 60,
+      },
+      block: {
+        padding: 16,
+      },
+    });
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.diagram-section').forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.target).classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>
